@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd"
+         version="3.1">
+
+    <display-name>Java Server Log Viewer</display-name>
+
+    <!--
+      The Spring DispatcherServlet and the security-headers filter are registered in code by
+      com.example.logviewer.config.WebAppInitializer (Servlet 3.x), with async support enabled
+      (required for Server-Sent Events).
+
+      AUTHENTICATION: by default the viewer requires a container-authenticated user
+      (request.getUserPrincipal()). Enable container security below, or integrate your own
+      SSO / Spring Security by providing a different UserResolver (see README).
+    -->
+
+    <session-config>
+        <session-timeout>60</session-timeout>
+        <cookie-config>
+            <http-only>true</http-only>
+        </cookie-config>
+    </session-config>
+
+    <error-page>
+        <error-code>404</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/WEB-INF/views/error.jsp</location>
+    </error-page>
+
+    <!--
+    Example: container BASIC authentication (uncomment and define the role in tomcat-users.xml / jeus-web-dd.xml)
+
+    <security-constraint>
+        <web-resource-collection>
+            <web-resource-name>Log Viewer</web-resource-name>
+            <url-pattern>/*</url-pattern>
+        </web-resource-collection>
+        <auth-constraint>
+            <role-name>logviewer</role-name>
+        </auth-constraint>
+        <user-data-constraint>
+            <transport-guarantee>CONFIDENTIAL</transport-guarantee>
+        </user-data-constraint>
+    </security-constraint>
+    <login-config>
+        <auth-method>BASIC</auth-method>
+        <realm-name>Log Viewer</realm-name>
+    </login-config>
+    <security-role>
+        <role-name>logviewer</role-name>
+    </security-role>
+    -->
+</web-app>

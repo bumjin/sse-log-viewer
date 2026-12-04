@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java Server Log Viewer — 개발자 매뉴얼</title>
+<style>
+:root{
+  --bg:#fafaf9;--panel:#fff;--ink:#1c1917;--muted:#57534e;--line:#e7e5e4;--accent:#2563eb;--accent-soft:#dbeafe;
+  --ok:#15803d;--ok-soft:#dcfce7;--warn:#b45309;--warn-soft:#fef3c7;--bad:#b91c1c;--bad-soft:#fee2e2;
+  --code-bg:#f5f5f4;--c-web:#dbeafe;--c-svc:#dcfce7;--c-stream:#fef3c7;--c-sec:#fee2e2;--c-util:#ede9fe;--c-ext:#f5f5f4;
+  --stroke:#78716c;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141413;--panel:#1c1b1a;--ink:#f5f5f4;--muted:#a8a29e;--line:#2e2c2a;--accent:#60a5fa;--accent-soft:#1e3a5f;
+  --ok:#4ade80;--ok-soft:#14351f;--warn:#fbbf24;--warn-soft:#3a2d0d;--bad:#f87171;--bad-soft:#3d1616;
+  --code-bg:#262524;--c-web:#1e3a5f;--c-svc:#14351f;--c-stream:#3a2d0d;--c-sec:#3d1616;--c-util:#2e2250;--c-ext:#262524;
+  --stroke:#a8a29e;}}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{margin:0;font:15px/1.7 -apple-system,"Segoe UI","Malgun Gothic","Noto Sans KR",sans-serif;background:var(--bg);color:var(--ink)}
+.layout{display:grid;grid-template-columns:260px minmax(0,1fr);max-width:1280px;margin:0 auto}
+nav.toc{position:sticky;top:0;height:100vh;overflow:auto;padding:24px 16px;border-right:1px solid var(--line);font-size:13.5px}
+nav.toc h2{font-size:13px;margin:0 0 12px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
+nav.toc a{display:block;padding:4px 8px;color:var(--muted);text-decoration:none;border-radius:6px}
+nav.toc a:hover,nav.toc a.on{background:var(--accent-soft);color:var(--accent)}
+nav.toc a.sub{padding-left:22px;font-size:12.5px}
+main{padding:32px 40px 80px;min-width:0}
+h1{font-size:30px;margin:0 0 6px}
+.lead{color:var(--muted);margin:0 0 28px}
+h2{font-size:23px;margin:56px 0 12px;padding-top:8px;border-top:1px solid var(--line)}
+h3{font-size:17px;margin:28px 0 8px}
+p,li{max-width:78ch}
+code{font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--code-bg);padding:1px 5px;border-radius:4px}
+pre{background:var(--code-bg);padding:14px 16px;border-radius:8px;overflow:auto;font:13px/1.55 ui-monospace,Consolas,monospace;border:1px solid var(--line)}
+pre code{background:none;padding:0}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:14px;display:block;overflow-x:auto}
+th,td{border:1px solid var(--line);padding:7px 11px;text-align:left;vertical-align:top}
+th{background:var(--code-bg);white-space:nowrap}
+figure{margin:18px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
+figcaption{font-size:13px;color:var(--muted);margin-top:8px}
+svg{display:block;margin:0 auto;max-width:100%;height:auto}
+svg text{font:12.5px "Segoe UI","Malgun Gothic",sans-serif;fill:var(--ink)}
+svg .t-sm{font-size:11px;fill:var(--muted)}
+svg .t-b{font-weight:600}
+svg .box{stroke:var(--stroke);stroke-width:1.2;rx:8}
+svg .ln{stroke:var(--stroke);stroke-width:1.4;fill:none}
+svg .dash{stroke-dasharray:5 4}
+svg .arrow{fill:var(--stroke)}
+.web{fill:var(--c-web)}.svc{fill:var(--c-svc)}.stream{fill:var(--c-stream)}.sec{fill:var(--c-sec)}.util{fill:var(--c-util)}.ext{fill:var(--c-ext)}
+.callout{border-left:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:0 8px 8px 0;margin:16px 0;max-width:80ch}
+.callout.warn{border-color:var(--warn);background:var(--warn-soft)}
+.callout.bad{border-color:var(--bad);background:var(--bad-soft)}
+.callout.ok{border-color:var(--ok);background:var(--ok-soft)}
+.callout b:first-child{display:block;margin-bottom:2px}
+.pill{display:inline-block;font-size:12px;padding:0 8px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card b{display:block;margin-bottom:4px}
+@media (max-width:860px){.layout{grid-template-columns:1fr}nav.toc{position:static;height:auto;border:0;border-bottom:1px solid var(--line)}main{padding:20px 16px 60px}}
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="toc" id="toc">
+  <h2>목차</h2>
+  <a href="#overview">1. 개요</a>
+  <a href="#arch">2. 아키텍처</a>
+  <a class="sub" href="#arch-layers">2.1 계층 구조</a>
+  <a class="sub" href="#arch-beans">2.2 빈 구성(DI)</a>
+  <a class="sub" href="#arch-packages">2.3 패키지 책임</a>
+  <a href="#flows">3. 핵심 흐름</a>
+  <a class="sub" href="#flow-sse">3.1 SSE 스트림 열기</a>
+  <a class="sub" href="#flow-thread">3.2 스레드 모델</a>
+  <a class="sub" href="#flow-backpressure">3.3 Backpressure</a>
+  <a class="sub" href="#flow-rotation">3.4 파일 변경 감지</a>
+  <a href="#security">4. 보안 모델</a>
+  <a class="sub" href="#sec-path">4.1 경로 검증</a>
+  <a class="sub" href="#sec-auth">4.2 인증/인가/CSRF</a>
+  <a href="#api">5. HTTP / SSE API</a>
+  <a href="#config">6. 설정</a>
+  <a href="#frontend">7. 프론트엔드</a>
+  <a href="#extend">8. 확장 가이드</a>
+  <a href="#build">9. 빌드·실행·배포</a>
+  <a href="#test">10. 테스트</a>
+  <a href="#rules">11. 개발 규칙·주의사항</a>
+  <a href="#troubleshoot">12. 트러블슈팅</a>
+</nav>
+
+<main>
+<h1>Java Server Log Viewer — 개발자 매뉴얼</h1>
+<p class="lead">Linux 서버의 로그 파일을 브라우저에서 안전하게 실시간(SSE) 조회하는 WAR 애플리케이션의 구조, 동작 원리, 확장 방법을 설명합니다. 대상 독자: 이 프로젝트를 유지보수하거나 확장하는 개발자.</p>
+
+<!-- ============================================================ 1 -->
+<h2 id="overview">1. 개요</h2>
+<div class="cards">
+  <div class="card"><b>스택</b>Spring MVC 5.3 · Servlet 3.1 · JSP/JSTL · Jackson · Logback. Spring Boot / SPA / DB 없음.</div>
+  <div class="card"><b>런타임</b>Java 8 바이트코드(<code>--release 8</code>). Tomcat 8.5/9, JEUS 8+, Jetty 9.4. <code>javax.servlet</code> 기반.</div>
+  <div class="card"><b>읽기 방식</b>NIO <code>FileChannel</code> 폴링. <code>tail</code>·<code>Runtime.exec</code>·<code>ProcessBuilder</code> 금지.</div>
+  <div class="card"><b>쓰기</b>유일하게 등록 정보 JSON(<code>RegistryStore</code>) 1개. 로그 파일은 읽기 전용.</div>
+</div>
+<div class="callout"><b>설계 원칙 5가지</b>
+① 브라우저는 <u>경로가 아니라 ID</u>만 보낸다 ② 모든 요청·재오픈마다 경로 재검증 ③ 파일당 watcher 1개를 모든 클라이언트가 공유(fan-out) ④ 클라이언트별 메모리 상한 + 오래된 줄 폐기(backpressure) ⑤ 사용자에게는 고정 메시지, 상세는 서버 로그에만.</div>
+
+<!-- ============================================================ 2 -->
+<h2 id="arch">2. 아키텍처</h2>
+
+<h3 id="arch-layers">2.1 계층 구조</h3>
+<figure>
+<svg viewBox="0 0 960 520" role="img" aria-label="계층 아키텍처 다이어그램">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+
+  <rect class="box ext" x="20" y="20" width="920" height="64"/>
+  <text class="t-b" x="36" y="42">Browser</text>
+  <text class="t-sm" x="36" y="62">index.jsp · viewer.js (EventSource, textContent only) · viewer.css</text>
+  <text class="t-sm" x="640" y="42">fetch /api/logs · /api/check · /api/admin/*</text>
+  <text class="t-sm" x="640" y="62">EventSource /api/stream (SSE)</text>
+
+  <rect class="box sec" x="20" y="108" width="920" height="64"/>
+  <text class="t-b" x="36" y="130">Servlet Container 경계 (WAS)</text>
+  <text class="t-sm" x="36" y="150">SecurityHeadersFilter (CSP 등) → DispatcherServlet(asyncSupported) → AuthInterceptor (/ , /api/**)</text>
+  <text class="t-sm" x="640" y="130">WebAppInitializer가 코드로 등록</text>
+
+  <rect class="box web" x="20" y="196" width="920" height="64"/>
+  <text class="t-b" x="36" y="218">Web 계층</text>
+  <text class="t-sm" x="36" y="238">LogController (파라미터 처리만) · GlobalExceptionHandler (LogViewerException → JSON {code,message})</text>
+
+  <rect class="box svc" x="20" y="284" width="920" height="84"/>
+  <text class="t-b" x="36" y="306">Service 계층</text>
+  <text class="t-sm" x="36" y="326">LogService (카탈로그/ID→경로 해석/등록) · LogStreamService (SSE 개설 + 제한 + 정리) · ConnectionLimiter</text>
+  <text class="t-sm" x="36" y="346">LogAccessPolicy ← CommonAllowedPathPolicy · RegistryStore (registry.json)</text>
+
+  <rect class="box stream" x="20" y="392" width="580" height="84"/>
+  <text class="t-b" x="36" y="414">Stream 계층</text>
+  <text class="t-sm" x="36" y="434">LogFileStreamManager (watcher 레지스트리, poller 1 + sender N 스레드)</text>
+  <text class="t-sm" x="36" y="454">LogFileWatcher (파일당 1개) → LogClient (연결당 bounded queue) → EventSink</text>
+
+  <rect class="box util" x="620" y="392" width="320" height="84"/>
+  <text class="t-b" x="636" y="414">Util / Security</text>
+  <text class="t-sm" x="636" y="434">SecurePathResolver · LineSanitizer</text>
+  <text class="t-sm" x="636" y="454">UserResolver ← ContainerUserResolver</text>
+
+  <rect class="box ext" x="20" y="490" width="920" height="26" style="stroke-dasharray:5 4"/>
+  <text class="t-sm" x="36" y="508">Linux 파일 시스템: 로그 파일(읽기 전용, NIO FileChannel) · ~/.log-viewer/registry.json (유일한 쓰기)</text>
+
+  <path class="ln" d="M480 84V108" marker-end="url(#a1)"/><path class="ln" d="M480 172V196" marker-end="url(#a1)"/>
+  <path class="ln" d="M480 260V284" marker-end="url(#a1)"/><path class="ln" d="M300 368V392" marker-end="url(#a1)"/>
+  <path class="ln" d="M780 368V392" marker-end="url(#a1)"/>
+</svg>
+<figcaption>그림 1. 요청은 위에서 아래로 흐르고, 아래 계층은 위 계층을 알지 못합니다. 색상: 파랑=Web, 초록=Service, 노랑=Stream, 빨강=경계/보안, 보라=Util.</figcaption>
+</figure>
+
+<h3 id="arch-beans">2.2 빈 구성 (DI 와이어링)</h3>
+<p>Root 컨텍스트 없이 <code>WebMvcConfig</code> 하나가 서블릿 컨텍스트에서 모든 빈을 직접 정의합니다. <code>@ComponentScan</code> 은 <code>controller</code> 패키지에만 적용됩니다(서비스는 <code>@Bean</code> 으로 명시 등록).</p>
+<figure>
+<svg viewBox="0 0 960 400" role="img" aria-label="빈 의존 관계">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+  <rect class="box web" x="380" y="14" width="200" height="40"/><text class="t-b" x="480" y="39" text-anchor="middle">LogController</text>
+
+  <rect class="box svc" x="170" y="100" width="190" height="40"/><text class="t-b" x="265" y="125" text-anchor="middle">LogService</text>
+  <rect class="box svc" x="600" y="100" width="190" height="40"/><text class="t-b" x="695" y="125" text-anchor="middle">LogStreamService</text>
+
+  <rect class="box util" x="20" y="200" width="190" height="40"/><text class="t-b" x="115" y="225" text-anchor="middle">SecurePathResolver</text>
+  <rect class="box svc" x="230" y="200" width="190" height="40"/><text class="t-b" x="325" y="225" text-anchor="middle">LogAccessPolicy</text>
+  <rect class="box svc" x="440" y="200" width="160" height="40"/><text class="t-b" x="520" y="225" text-anchor="middle">RegistryStore</text>
+  <rect class="box svc" x="620" y="200" width="150" height="40"/><text class="t-b" x="695" y="225" text-anchor="middle">ConnectionLimiter</text>
+  <rect class="box stream" x="790" y="200" width="150" height="40"/><text class="t-b" x="865" y="225" text-anchor="middle">LogFileStreamManager</text>
+
+  <rect class="box web" x="20" y="320" width="220" height="40"/><text class="t-b" x="130" y="345" text-anchor="middle">LogViewerProperties</text>
+  <text class="t-sm" x="250" y="338">모든 빈이 설정값을 참조</text><text class="t-sm" x="250" y="352">(LogViewerProperties.load())</text>
+  <rect class="box sec" x="560" y="320" width="190" height="40"/><text class="t-b" x="655" y="345" text-anchor="middle">UserResolver</text>
+  <rect class="box sec" x="770" y="320" width="170" height="40"/><text class="t-b" x="855" y="345" text-anchor="middle">AuthInterceptor</text>
+
+  <path class="ln" d="M440 54L290 100" marker-end="url(#a2)"/><path class="ln" d="M520 54L670 100" marker-end="url(#a2)"/>
+  <path class="ln" d="M240 140L130 200" marker-end="url(#a2)"/><path class="ln" d="M265 140L325 200" marker-end="url(#a2)"/>
+  <path class="ln" d="M300 140L500 200" marker-end="url(#a2)"/>
+  <path class="ln" d="M650 140L520 200" marker-end="url(#a2)"/><path class="ln" d="M695 140V200" marker-end="url(#a2)"/>
+  <path class="ln" d="M740 140L850 200" marker-end="url(#a2)"/>
+  <path class="ln dash" d="M325 240L190 200" marker-end="url(#a2)"/>
+  <path class="ln" d="M770 340H750" marker-end="url(#a2)"/>
+</svg>
+<figcaption>그림 2. 실선=생성자 주입, 점선=위임. <code>LogFileStreamManager</code> 는 <code>SecurePathResolver::resolve</code> 를 <code>PathValidator</code> 로 받아 재오픈 시 재검증합니다. <code>logFileStreamManager</code> 빈은 <code>initMethod=start</code>, <code>destroyMethod=shutdown</code> 으로 수명주기가 관리됩니다.</figcaption>
+</figure>
+<table>
+<tr><th>빈</th><th>의존</th><th>비고</th></tr>
+<tr><td><code>logViewerProperties</code></td><td>—</td><td>정적 팩토리 <code>load()</code>. 병합 순서는 6장 참조</td></tr>
+<tr><td><code>securePathResolver</code></td><td>props</td><td>허용 Base = (<code>user.home</code> if <code>log.home.enabled</code>) + <code>log.allowed.paths</code></td></tr>
+<tr><td><code>logAccessPolicy</code></td><td>resolver</td><td>기본 <code>CommonAllowedPathPolicy</code> (확장 지점)</td></tr>
+<tr><td><code>registryStore</code></td><td>props</td><td>registry 비활성이면 <code>null</code> 파일 → 메모리 전용</td></tr>
+<tr><td><code>logService</code></td><td>props, resolver, policy, registryStore</td><td>카탈로그·ID 해석·등록/삭제</td></tr>
+<tr><td><code>logFileStreamManager</code></td><td>StreamSettings, resolver::resolve</td><td>스케줄러 스레드 보유</td></tr>
+<tr><td><code>connectionLimiter</code></td><td>props</td><td>사용자당/전체 상한</td></tr>
+<tr><td><code>logStreamService</code></td><td>logService, manager, limiter, props</td><td>SSE 개설의 오케스트레이터</td></tr>
+<tr><td><code>userResolver</code></td><td>props</td><td>인증 연동 교체 지점</td></tr>
+</table>
+
+<h3 id="arch-packages">2.3 패키지 책임</h3>
+<table>
+<tr><th>패키지</th><th>클래스</th><th>책임</th></tr>
+<tr><td><code>config</code></td><td>WebAppInitializer, WebMvcConfig, LogViewerProperties</td><td>서블릿/필터 코드 등록(<code>asyncSupported=true</code>), 빈 정의, 설정 로딩</td></tr>
+<tr><td><code>controller</code></td><td>LogController, GlobalExceptionHandler</td><td>HTTP 매핑·파라미터 바인딩만. 예외를 <code>{code,message}</code> JSON 으로 변환</td></tr>
+<tr><td><code>service</code></td><td>LogService, LogStreamService, ConnectionLimiter, RegistryStore, LogAccessPolicy, CommonAllowedPathPolicy</td><td>비즈니스 규칙: 목록, ID 해석, 등록, 제한, SSE 개설/정리</td></tr>
+<tr><td><code>security</code></td><td>UserResolver, ContainerUserResolver, AuthInterceptor, SecurityHeadersFilter</td><td>사용자 식별, CSRF 헤더 검사, 보안 응답 헤더</td></tr>
+<tr><td><code>stream</code></td><td>LogFileStreamManager, LogFileWatcher, LogClient, LogTailReader, EventSink, StreamSettings</td><td>파일 폴링, 줄 분리, rotation 처리, fan-out, backpressure</td></tr>
+<tr><td><code>util</code></td><td>SecurePathResolver, LineSanitizer</td><td>경로 검증(보안 핵심), 줄 정제(길이/제어문자)</td></tr>
+<tr><td><code>model</code></td><td>LogEntry, ErrorCode, LogViewerException</td><td>DTO, 사용자 노출 오류 코드(HTTP 상태+고정 메시지)</td></tr>
+</table>
+
+<!-- ============================================================ 3 -->
+<h2 id="flows">3. 핵심 흐름</h2>
+
+<h3 id="flow-sse">3.1 SSE 스트림 열기 (<code>GET /api/stream?id=…</code>)</h3>
+<figure>
+<svg viewBox="0 0 960 640" role="img" aria-label="SSE 시퀀스 다이어그램">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+  <g class="t-b">
+  <rect class="box ext" x="10" y="10" width="110" height="34"/><text x="65" y="32" text-anchor="middle">Browser</text>
+  <rect class="box sec" x="150" y="10" width="120" height="34"/><text x="210" y="32" text-anchor="middle">AuthInterceptor</text>
+  <rect class="box web" x="300" y="10" width="110" height="34"/><text x="355" y="32" text-anchor="middle">Controller</text>
+  <rect class="box svc" x="440" y="10" width="130" height="34"/><text x="505" y="32" text-anchor="middle">LogStreamService</text>
+  <rect class="box svc" x="600" y="10" width="100" height="34"/><text x="650" y="32" text-anchor="middle">LogService</text>
+  <rect class="box stream" x="730" y="10" width="110" height="34"/><text x="785" y="32" text-anchor="middle">StreamManager</text>
+  <rect class="box stream" x="860" y="10" width="90" height="34"/><text x="905" y="32" text-anchor="middle">Watcher</text>
+  </g>
+  <g class="ln dash" style="stroke-opacity:.5">
+    <path d="M65 44V620"/><path d="M210 44V620"/><path d="M355 44V620"/><path d="M505 44V620"/><path d="M650 44V620"/><path d="M785 44V620"/><path d="M905 44V620"/>
+  </g>
+  <g class="ln">
+    <path d="M65 80H210" marker-end="url(#a3)"/><text class="t-sm" x="72" y="74">① new EventSource(/api/stream?id=…)</text>
+    <path d="M210 110H355" marker-end="url(#a3)"/><text class="t-sm" x="215" y="104">② 사용자 식별 OK (401/403 거부)</text>
+    <path d="M355 140H505" marker-end="url(#a3)"/><text class="t-sm" x="360" y="134">③ open(user, id, lines)</text>
+    <path d="M505 170H650" marker-end="url(#a3)"/><text class="t-sm" x="510" y="164">④ resolve(user,id)</text>
+    <path d="M650 200H650" /><text class="t-sm" x="660" y="198">ID→설정→SecurePathResolver→Policy</text>
+    <path d="M650 230H505" marker-end="url(#a3)"/><text class="t-sm" x="515" y="224">⑤ ResolvedLog(realPath)</text>
+    <path d="M505 260H505"/><text class="t-sm" x="515" y="258">⑥ limiter.acquire(user) (429 가능)</text>
+    <path d="M505 296H785" marker-end="url(#a3)"/><text class="t-sm" x="520" y="290">⑦ subscribe(realPath, sink, initial)</text>
+    <path d="M785 330H905" marker-end="url(#a3)"/><text class="t-sm" x="740" y="324">⑧ 없으면 new+open()</text>
+    <path d="M905 360H905"/><text class="t-sm" x="745" y="358">⑨ addClient → 최근 N줄 init 큐잉</text>
+    <path d="M785 400H505" marker-end="url(#a3)"/><text class="t-sm" x="560" y="394">⑩ LogClient 반환</text>
+    <path d="M505 434H355" marker-end="url(#a3)"/><text class="t-sm" x="365" y="428">⑪ SseEmitter 반환 (콜백 등록)</text>
+    <path d="M355 468H65" marker-end="url(#a3)"/><text class="t-sm" x="100" y="462">⑫ 200 text/event-stream (비동기 유지)</text>
+    <path d="M905 510H65" marker-end="url(#a3)" style="stroke:var(--accent)"/><text class="t-sm" x="280" y="504">⑬ init → lines… → status/dropped (sender 스레드가 전송)</text>
+    <path d="M905 550H905"/><text class="t-sm" x="740" y="548">poller가 500ms마다 poll()</text>
+    <path d="M65 590H505" marker-end="url(#a3)" style="stroke:var(--bad)"/><text class="t-sm" x="110" y="584">⑭ 탭 닫힘/타임아웃/오류 → emitter 콜백 → client.close()</text>
+    <path d="M505 612H785"/><text class="t-sm" x="560" y="610">→ unsubscribe, limiter.release (마지막이면 watcher.close)</text>
+  </g>
+</svg>
+<figcaption>그림 3. 모든 검증(④~⑥)은 <code>SseEmitter</code> 생성 전에 끝나므로 실패가 올바른 HTTP 상태로 응답됩니다.</figcaption>
+</figure>
+
+<div class="callout warn"><b>EventSource는 오류 본문을 읽을 수 없습니다</b>
+스트림 연결이 거부되면(<code>readyState==CLOSED</code>) <code>viewer.js</code> 가 <code>GET /api/check?id=</code> 를 호출해 사용자용 메시지를 얻습니다. <code>LogStreamService#check</code> 는 스트림을 열지 않고 같은 검증만 수행합니다. 검증 로직을 바꿀 때는 <code>open()</code> 과 <code>check()</code> 를 항상 같이 수정하세요.</div>
+
+<p><b>정리 보장:</b> <code>release</code> 는 <code>AtomicBoolean</code> 으로 한 번만 실행되고, <code>emitter.onCompletion / onTimeout / onError</code> 모두 <code>client.close()</code> 로 수렴합니다. <code>LogClient.close()</code> 의 onClose 콜백이 (a) limiter 슬롯 반환 (b) manager.unsubscribe 를 수행합니다.</p>
+
+<h3 id="flow-thread">3.2 스레드 모델과 데이터 흐름</h3>
+<figure>
+<svg viewBox="0 0 960 360" role="img" aria-label="스레드 모델">
+  <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+  <rect class="box stream" x="20" y="20" width="200" height="70"/><text class="t-b" x="120" y="44" text-anchor="middle">log-viewer-poller</text><text class="t-sm" x="120" y="62" text-anchor="middle">단일 스레드 (daemon)</text><text class="t-sm" x="120" y="78" text-anchor="middle">pollAll / heartbeatAll</text>
+
+  <rect class="box stream" x="290" y="20" width="200" height="70"/><text class="t-b" x="390" y="44" text-anchor="middle">LogFileWatcher × N</text><text class="t-sm" x="390" y="62" text-anchor="middle">파일당 1개, 핸들 1개</text><text class="t-sm" x="390" y="78" text-anchor="middle">synchronized poll()</text>
+
+  <rect class="box svc" x="560" y="10" width="170" height="44"/><text class="t-b" x="645" y="30" text-anchor="middle">LogClient A</text><text class="t-sm" x="645" y="46" text-anchor="middle">bounded queue</text>
+  <rect class="box svc" x="560" y="64" width="170" height="44"/><text class="t-b" x="645" y="84" text-anchor="middle">LogClient B</text><text class="t-sm" x="645" y="100" text-anchor="middle">bounded queue</text>
+
+  <rect class="box stream" x="790" y="20" width="150" height="70"/><text class="t-b" x="865" y="44" text-anchor="middle">log-viewer-sender</text><text class="t-sm" x="865" y="62" text-anchor="middle">풀 (log.sender.threads=4)</text><text class="t-sm" x="865" y="78" text-anchor="middle">클라이언트당 동시 1작업</text>
+
+  <path class="ln" d="M220 55H290" marker-end="url(#a4)"/>
+  <path class="ln" d="M490 40L560 32" marker-end="url(#a4)"/><path class="ln" d="M490 70L560 86" marker-end="url(#a4)"/>
+  <path class="ln" d="M730 32L790 45" marker-end="url(#a4)"/><path class="ln" d="M730 86L790 65" marker-end="url(#a4)"/>
+  <text class="t-sm" x="505" y="130">enqueue (논블로킹)</text><text class="t-sm" x="740" y="130">drain → EventSink.send</text>
+
+  <rect class="box web" x="20" y="170" width="920" height="70"/>
+  <text class="t-b" x="36" y="194">서블릿 컨테이너 요청 스레드</text>
+  <text class="t-sm" x="36" y="214">/api/stream 요청은 <code>SseEmitter</code> 반환 즉시 컨테이너 스레드를 반납(Servlet async). 연결 수가 많아도 스레드를 점유하지 않음.</text>
+  <text class="t-sm" x="36" y="230">subscribe()/unsubscribe() 는 manager 모니터(synchronized)로 직렬화, 파일 읽기와는 watcher 모니터로 분리.</text>
+
+  <rect class="box ext" x="20" y="262" width="920" height="80" style="stroke-dasharray:5 4"/>
+  <text class="t-b" x="36" y="286">불변식</text>
+  <text class="t-sm" x="36" y="306">① 생산자(watcher)는 절대 블로킹되지 않는다 — 느린 브라우저가 파일 읽기를 지연시키지 못함</text>
+  <text class="t-sm" x="36" y="322">② 클라이언트당 sender 작업은 최대 1개(<code>scheduled</code> CAS) → 한 연결의 이벤트 순서 보장</text>
+  <text class="t-sm" x="36" y="338">③ 한 파일의 예외가 poller 스레드를 죽이지 않도록 <code>pollAll</code> 이 RuntimeException 을 파일별로 격리</text>
+</svg>
+<figcaption>그림 4. 같은 파일을 여러 브라우저가 열어도 파일은 한 번만 읽고 각 LogClient 큐로 fan-out 합니다.</figcaption>
+</figure>
+
+<h3 id="flow-backpressure">3.3 Backpressure 와 속도 제한</h3>
+<figure>
+<svg viewBox="0 0 960 230" role="img" aria-label="backpressure">
+  <defs><marker id="a5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+  <rect class="box stream" x="20" y="60" width="150" height="70"/><text class="t-b" x="95" y="90" text-anchor="middle">Watcher.poll()</text><text class="t-sm" x="95" y="108" text-anchor="middle">≤ 1 MiB / poll</text>
+  <rect class="box svc" x="240" y="40" width="320" height="110"/><text class="t-b" x="400" y="62" text-anchor="middle">LogClient 큐 (ArrayDeque)</text>
+  <text class="t-sm" x="400" y="84" text-anchor="middle">상한: log.buffer.size (5000건) AND log.buffer.max.chars (50만자)</text>
+  <text class="t-sm" x="400" y="104" text-anchor="middle">초과 시 → 가장 오래된 LINE 폐기, dropped += n</text>
+  <text class="t-sm" x="400" y="124" text-anchor="middle">INIT/STATUS 는 줄 폐기 대상이 아님</text>
+  <rect class="box stream" x="630" y="40" width="140" height="110"/><text class="t-b" x="700" y="66" text-anchor="middle">drain()</text><text class="t-sm" x="700" y="86" text-anchor="middle">초당 ≤ 20 이벤트</text><text class="t-sm" x="700" y="104" text-anchor="middle">이벤트당 ≤ 500줄</text><text class="t-sm" x="700" y="122" text-anchor="middle">acquirePermit()</text>
+  <rect class="box ext" x="830" y="60" width="110" height="70"/><text class="t-b" x="885" y="90" text-anchor="middle">Browser</text><text class="t-sm" x="885" y="108" text-anchor="middle">DOM ≤ 5000줄</text>
+  <path class="ln" d="M170 95H240" marker-end="url(#a5)"/><path class="ln" d="M560 95H630" marker-end="url(#a5)"/><path class="ln" d="M770 95H830" marker-end="url(#a5)"/>
+  <text class="t-sm" x="240" y="190">처리량 상한 ≈ 20 × 500 = 10,000 줄/초/창. 이를 넘는 유입은 큐에서 오래된 줄부터 버리고 <code>dropped</code> 이벤트("N줄 건너뜀")로 알림.</text>
+</svg>
+<figcaption>그림 5. 서버 메모리는 클라이언트당 약 (500,000자 × 2바이트) 로 상한이 고정됩니다.</figcaption>
+</figure>
+<p><code>takeEvent()</code> 우선순위: ① 누적 <code>dropped</code> 알림 → ② 큐 선두가 LINE 이면 최대 <code>maxLinesPerEvent</code> 건을 묶어 <code>lines</code> → ③ INIT/STATUS/HEARTBEAT 단건.</p>
+
+<h3 id="flow-rotation">3.4 파일 변경 감지 (<code>LogFileWatcher.poll</code>)</h3>
+<figure>
+<svg viewBox="0 0 960 380" role="img" aria-label="watcher 상태">
+  <defs><marker id="a6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+  <rect class="box stream" x="30" y="60" width="180" height="60"/><text class="t-b" x="120" y="86" text-anchor="middle">READING</text><text class="t-sm" x="120" y="104" text-anchor="middle">channel open, offset 추적</text>
+  <rect class="box sec" x="380" y="60" width="200" height="60"/><text class="t-b" x="480" y="86" text-anchor="middle">DRAINING OLD</text><text class="t-sm" x="480" y="104" text-anchor="middle">inode 변경: 남은 바이트 소진</text>
+  <rect class="box warn" style="fill:var(--warn-soft)" x="740" y="60" width="190" height="60"/><text class="t-b" x="835" y="86" text-anchor="middle">WAITING</text><text class="t-sm" x="835" y="104" text-anchor="middle">channel=null, 파일 재생성 대기</text>
+  <rect class="box web" x="380" y="230" width="200" height="60"/><text class="t-b" x="480" y="256" text-anchor="middle">REOPEN</text><text class="t-sm" x="480" y="274" text-anchor="middle">validator.validate → offset 0</text>
+  <path class="ln" d="M210 80H380" marker-end="url(#a6)"/><text class="t-sm" x="214" y="72">isReplaced(inode≠)</text>
+  <path class="ln" d="M580 80H740" marker-end="url(#a6)"/><text class="t-sm" x="590" y="72">삭제됨 (attrs==null)</text>
+  <path class="ln" d="M480 120V230" marker-end="url(#a6)"/><text class="t-sm" x="488" y="170">소진 완료 → closeChannel</text>
+  <path class="ln" d="M380 260H120V120" marker-end="url(#a6)"/><text class="t-sm" x="130" y="250">성공 → status "rotated"</text>
+  <path class="ln" d="M835 120V260H580" marker-end="url(#a6)"/><text class="t-sm" x="600" y="254">매 poll: tryReopen()</text>
+  <text class="t-sm" x="30" y="150">append: 새 바이트 읽어 줄 분리·브로드캐스트</text>
+  <text class="t-sm" x="30" y="168">truncate: size &lt; offset → offset=0, status "truncated"</text>
+  <text class="t-sm" x="30" y="186">IOException → closeChannel → WAITING(READ_ERROR)</text>
+
+  <rect class="box ext" x="30" y="316" width="900" height="50" style="stroke-dasharray:5 4"/>
+  <text class="t-sm" x="46" y="338">줄 처리: 바이트 → carry 버퍼 → '\n' 분리 → (LineSanitizer) → 최대 줄 길이 초과분 잘림. 불완전한 마지막 줄은 다음 poll까지 보류.</text>
+  <text class="t-sm" x="46" y="356">logrotate create/copytruncate 모두 지원. 재오픈 전 경로를 재검증하므로 로그를 금지된 파일로의 symlink로 교체해도 열리지 않음.</text>
+</svg>
+<figcaption>그림 6. 폴링 기반이라 NFS에서도 동작합니다(<code>WatchService</code> 미사용). 상태 전이는 <code>status</code> SSE 이벤트로 브라우저에 알립니다.</figcaption>
+</figure>
+
+<!-- ============================================================ 4 -->
+<h2 id="security">4. 보안 모델</h2>
+<h3 id="sec-path">4.1 경로 검증 파이프라인 (<code>SecurePathResolver</code>)</h3>
+<figure>
+<svg viewBox="0 0 960 250" role="img" aria-label="경로 검증">
+  <defs><marker id="a7" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+  <g class="t-b">
+  <rect class="box web" x="10" y="40" width="130" height="70"/><text x="75" y="70" text-anchor="middle">1. 형식</text><text class="t-sm" x="75" y="90" text-anchor="middle">절대경로 · ".." · NUL 거부</text>
+  <rect class="box web" x="165" y="40" width="130" height="70"/><text x="230" y="70" text-anchor="middle">2. realPath</text><text class="t-sm" x="230" y="90" text-anchor="middle">toRealPath (symlink 해석)</text>
+  <rect class="box web" x="320" y="40" width="130" height="70"/><text x="385" y="70" text-anchor="middle">3. 파일 속성</text><text class="t-sm" x="385" y="90" text-anchor="middle">일반 파일 · 읽기 가능</text>
+  <rect class="box sec" x="475" y="40" width="130" height="70"/><text x="540" y="70" text-anchor="middle">4. Deny list</text><text class="t-sm" x="540" y="90" text-anchor="middle">/proc /sys /dev /etc …</text>
+  <rect class="box sec" x="630" y="40" width="150" height="70"/><text x="705" y="70" text-anchor="middle">5. 숨김 경로</text><text class="t-sm" x="705" y="90" text-anchor="middle">Base 아래 '.'시작 요소 거부</text>
+  <rect class="box svc" x="805" y="40" width="145" height="70"/><text x="877" y="70" text-anchor="middle">6. Base 하위</text><text class="t-sm" x="877" y="90" text-anchor="middle">Path.startsWith(base)</text>
+  </g>
+  <path class="ln" d="M140 75H165" marker-end="url(#a7)"/><path class="ln" d="M295 75H320" marker-end="url(#a7)"/><path class="ln" d="M450 75H475" marker-end="url(#a7)"/><path class="ln" d="M605 75H630" marker-end="url(#a7)"/><path class="ln" d="M780 75H805" marker-end="url(#a7)"/>
+  <text class="t-sm" x="10" y="150">하나라도 실패 → LogViewerException(NOT_FOUND / ACCESS_DENIED). 사용자에게는 고정 메시지, 상세 사유는 서버 로그.</text>
+  <text class="t-sm" x="10" y="172">통과 후 → <code>LogAccessPolicy.canAccess(user, entry, realPath)</code> (사용자별 인가). 순서: 전역 경로 정책 → 사용자 정책.</text>
+  <text class="t-sm" x="10" y="194">Base 설정 오류 방어: 존재하지 않거나 상대경로 · "/" · deny 경로인 Base 는 경고 후 무시.</text>
+  <text class="t-sm" x="10" y="216">디렉터리 엔트리: 파일명에 / \ : .. 금지 + glob 패턴 일치 + 부모가 해당 디렉터리인지 확인(<code>LogService#resolve</code>).</text>
+</svg>
+<figcaption>그림 7. 이 검증은 최초 요청, 등록 시점, watcher의 rotation 재오픈마다 반복됩니다 (TOCTOU 완화).</figcaption>
+</figure>
+
+<h3 id="sec-auth">4.2 인증 · 인가 · CSRF · 헤더</h3>
+<table>
+<tr><th>항목</th><th>구현</th><th>비고</th></tr>
+<tr><td>인증</td><td><code>AuthInterceptor</code> → <code>UserResolver.resolveUser</code></td><td>미인증 401. 대상 경로 <code>/</code>, <code>/api/**</code>. <code>/resources/**</code> 는 제외</td></tr>
+<tr><td>기본 Resolver</td><td><code>ContainerUserResolver</code></td><td><code>getUserPrincipal()</code> → 없으면 <code>getRemoteUser()</code>. <code>log.auth.roles</code> 지정 시 role 보유 필수</td></tr>
+<tr><td>개발 모드</td><td><code>log.auth.mode=anonymous-dev</code></td><td>인증 해제 + 전원 관리자. 시작 시 WARN 로그. <b>운영 금지</b></td></tr>
+<tr><td>관리자</td><td><code>UserResolver.isAdmin</code></td><td><code>log.admin.roles</code>(기본 <code>logviewer-admin</code>). 컨트롤러 <code>requireAdmin</code> 이 이중 확인</td></tr>
+<tr><td>CSRF</td><td>비안전 메서드에 <code>X-Requested-With: LogViewer</code> 필수</td><td>커스텀 헤더 → CORS preflight 필요 → 타 사이트 폼/스크립트 차단. 위반 시 403</td></tr>
+<tr><td>응답 헤더</td><td><code>SecurityHeadersFilter</code></td><td>CSP(<code>script-src 'self'</code>, 인라인 금지), nosniff, X-Frame-Options DENY, Referrer-Policy, <code>Cache-Control: no-store</code></td></tr>
+<tr><td>XSS</td><td>JSON 전송 + <code>textContent</code> 출력</td><td><code>innerHTML</code>/<code>insertAdjacentHTML</code>/<code>document.write</code> 금지 (테스트가 강제)</td></tr>
+<tr><td>오류 노출</td><td><code>GlobalExceptionHandler</code> + <code>ErrorCode</code></td><td>고정 메시지만 응답, 스택/경로는 서버 로그</td></tr>
+<tr><td>감사</td><td><code>AUDIT … user=… path=…</code></td><td>등록/삭제 시 서버 로그</td></tr>
+</table>
+<div class="callout bad"><b>절대 하지 말 것</b>
+브라우저로부터 파일 경로를 받아 읽는 API 추가 · <code>Runtime.exec</code>/<code>ProcessBuilder</code>/<code>tail</code> 사용 · 사용자 메시지에 예외 메시지(<code>e.getMessage()</code>) 포함 · 인라인 스크립트/스타일 추가(CSP 위반). <code>NoProcessExecutionTest</code> 가 소스를 스캔해 일부를 빌드 단계에서 차단합니다.</div>
+
+<!-- ============================================================ 5 -->
+<h2 id="api">5. HTTP / SSE API</h2>
+<p>컨텍스트 경로: <code>/log-viewer</code> (Jetty 기본). 모든 <code>/api/**</code> 는 인증 필요. 오류 본문: <code>{"code":"…","message":"…"}</code>.</p>
+<table>
+<tr><th>메서드</th><th>경로</th><th>권한</th><th>설명</th><th>응답</th></tr>
+<tr><td>GET</td><td><code>/</code></td><td>인증</td><td>메인 JSP (<code>index.jsp</code>)</td><td>HTML</td></tr>
+<tr><td>GET</td><td><code>/api/logs</code></td><td>인증</td><td>열 수 있는 로그 목록(디렉터리 엔트리는 파일로 확장). 검증 실패 항목은 생략</td><td><code>LogEntryView[]</code></td></tr>
+<tr><td>GET</td><td><code>/api/stream?id=&lines=</code></td><td>인증</td><td>SSE 스트림. <code>lines</code> 는 <code>log.max.initial.lines</code> 로 클램프</td><td><code>text/event-stream</code></td></tr>
+<tr><td>GET</td><td><code>/api/check?id=</code></td><td>인증</td><td>스트림을 열 수 있는지 사전 검증</td><td><code>{"ok":true}</code> 또는 오류</td></tr>
+<tr><td>GET</td><td><code>/api/admin/entries</code></td><td>관리자</td><td>등록 정의 + 허용 Base 목록</td><td><code>{allowedBases, entries}</code></td></tr>
+<tr><td>POST</td><td><code>/api/admin/entries</code></td><td>관리자 + CSRF 헤더</td><td>파일/디렉터리 등록 (서버 재검증)</td><td><code>EntryDefinition</code></td></tr>
+<tr><td>DELETE</td><td><code>/api/admin/entries/{id}</code></td><td>관리자 + CSRF 헤더</td><td>화면 등록 항목 삭제 (<code>ui-</code> 접두사, properties 항목은 불가)</td><td><code>{"ok":true}</code></td></tr>
+</table>
+
+<h3>SSE 이벤트</h3>
+<table>
+<tr><th>이벤트</th><th>data (JSON)</th><th>의미</th></tr>
+<tr><td><code>init</code></td><td><code>string[]</code></td><td>연결 직후 최근 N줄(전체 교체용)</td></tr>
+<tr><td><code>lines</code></td><td><code>string[]</code> (≤ <code>log.max.lines.per.event</code>)</td><td>새로 추가된 줄 묶음</td></tr>
+<tr><td><code>status</code></td><td><code>{state, message}</code></td><td><code>rotated</code> / <code>truncated</code> / <code>waiting</code> / <code>error</code> 파일 상태 변화</td></tr>
+<tr><td><code>dropped</code></td><td><code>number</code></td><td>backpressure 로 건너뛴 줄 수</td></tr>
+<tr><td>(comment)</td><td>—</td><td>15초 heartbeat — 프록시/LB idle timeout 방지</td></tr>
+</table>
+
+<h3>오류 코드 (<code>ErrorCode</code>)</h3>
+<table>
+<tr><th>코드</th><th>HTTP</th><th>발생 지점</th></tr>
+<tr><td>UNAUTHORIZED</td><td>401</td><td>AuthInterceptor</td></tr>
+<tr><td>INVALID_REQUEST</td><td>400 / 403</td><td>잘못된 본문·파라미터, CSRF 헤더 누락(403)</td></tr>
+<tr><td>NOT_FOUND</td><td>404</td><td>알 수 없는 ID, 파일 없음</td></tr>
+<tr><td>ACCESS_DENIED / ADMIN_REQUIRED</td><td>403</td><td>경로 정책/사용자 정책 위반, 관리자 아님</td></tr>
+<tr><td>TOO_MANY_CONNECTIONS / TOO_MANY_OPEN_FILES</td><td>429</td><td>ConnectionLimiter / LogFileStreamManager</td></tr>
+<tr><td>DISABLED</td><td>503</td><td><code>log.enabled=false</code></td></tr>
+<tr><td>DUPLICATE · READ_ONLY_ENTRY</td><td>409 · 400</td><td>중복 등록 · properties 항목 삭제 시도</td></tr>
+<tr><td>REGISTRY_ERROR · READ_ERROR · INTERNAL</td><td>500</td><td>registry 저장 실패 · 파일 읽기 오류 · 기타</td></tr>
+</table>
+
+<!-- ============================================================ 6 -->
+<h2 id="config">6. 설정</h2>
+<figure>
+<svg viewBox="0 0 960 120" role="img" aria-label="설정 우선순위">
+  <defs><marker id="a8" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" class="arrow"/></marker></defs>
+  <rect class="box ext" x="10" y="30" width="200" height="56"/><text class="t-b" x="110" y="54" text-anchor="middle">① classpath</text><text class="t-sm" x="110" y="72" text-anchor="middle">log-viewer.properties</text>
+  <rect class="box util" x="250" y="30" width="210" height="56"/><text class="t-b" x="355" y="54" text-anchor="middle">② 환경 프로파일</text><text class="t-sm" x="355" y="72" text-anchor="middle">log-viewer-{dev|test|prod}</text>
+  <rect class="box stream" x="500" y="30" width="210" height="56"/><text class="t-b" x="605" y="54" text-anchor="middle">③ 외부 파일</text><text class="t-sm" x="605" y="72" text-anchor="middle">-Dlog.viewer.config=…</text>
+  <rect class="box sec" x="750" y="30" width="200" height="56"/><text class="t-b" x="850" y="54" text-anchor="middle">④ JVM -Dlog.*</text><text class="t-sm" x="850" y="72" text-anchor="middle">가장 높은 우선순위</text>
+  <path class="ln" d="M210 58H250" marker-end="url(#a8)"/><path class="ln" d="M460 58H500" marker-end="url(#a8)"/><path class="ln" d="M710 58H750" marker-end="url(#a8)"/>
+</svg>
+<figcaption>그림 8. 뒤쪽이 앞쪽을 덮어씁니다. 값의 <code>${user.home}</code> 은 치환됩니다. 프로파일은 <code>-Dlog.viewer.env=</code> 로 선택.</figcaption>
+</figure>
+
+<table>
+<tr><th>키</th><th>기본값</th><th>설명</th></tr>
+<tr><td><code>log.enabled</code></td><td>true</td><td>전체 on/off</td></tr>
+<tr><td><code>log.home.enabled</code></td><td>true</td><td>WAS 사용자 Home 하위 허용</td></tr>
+<tr><td><code>log.allowed.paths</code></td><td>(없음)</td><td>추가 허용 Base (쉼표 구분)</td></tr>
+<tr><td><code>log.auth.mode</code></td><td>container</td><td><code>container</code> | <code>anonymous-dev</code></td></tr>
+<tr><td><code>log.auth.roles</code> / <code>log.admin.roles</code></td><td>(없음) / logviewer-admin</td><td>접근 role / 관리자 role</td></tr>
+<tr><td><code>log.registry.enabled</code> / <code>.file</code></td><td>true / <code>${user.home}/.log-viewer/registry.json</code></td><td>화면 등록 기능. 파일 비우면 메모리 전용</td></tr>
+<tr><td><code>log.initial.lines</code> / <code>log.max.initial.lines</code></td><td>200 / 2000</td><td>초기 tail 줄 수 / 최대</td></tr>
+<tr><td><code>log.max.line.length</code> / <code>log.charset</code></td><td>10000 / UTF-8</td><td>줄 최대 길이 / 문자셋</td></tr>
+<tr><td><code>log.max.events.per.second</code> / <code>log.max.lines.per.event</code></td><td>20 / 500</td><td>창당 전송 속도 상한</td></tr>
+<tr><td><code>log.buffer.size</code> / <code>log.buffer.max.chars</code></td><td>5000 / 500000</td><td>클라이언트 큐 상한</td></tr>
+<tr><td><code>log.poll.interval.ms</code> / <code>log.max.read.bytes.per.poll</code></td><td>500 / 1048576</td><td>폴링 주기 / 1회 최대 읽기</td></tr>
+<tr><td><code>log.heartbeat.ms</code> / <code>log.sse.timeout.ms</code></td><td>15000 / 1800000</td><td>keep-alive / SSE 타임아웃(0=없음, 브라우저 자동 재연결)</td></tr>
+<tr><td><code>log.sender.threads</code></td><td>4</td><td>전송 스레드 풀 크기</td></tr>
+<tr><td><code>log.max.connections.per.user</code> / <code>.max.total.connections</code> / <code>log.max.open.files</code></td><td>10 / 100 / 100</td><td>동시 SSE(사용자/전체) / 동시 열린 파일</td></tr>
+<tr><td><code>log.show.path</code></td><td>true</td><td>선택 창에 경로 표시</td></tr>
+</table>
+
+<h3>로그 엔트리 정의</h3>
+<pre><code># 단일 파일
+log.entry.catalina.name=catalina.out
+log.entry.catalina.path=/home/was/tomcat/logs/catalina.out
+log.entry.catalina.group=Tomcat
+
+# 디렉터리 (패턴 일치 일반 파일, 하위 디렉터리 제외)
+log.entry.app1.type=dir
+log.entry.app1.path=/home/was/app1/logs
+log.entry.app1.pattern=*.log,*.out
+log.entry.app1.group=Application
+log.entry.app1.app=APP1</code></pre>
+<p>ID 규칙: 단일 파일은 <code>&lt;id&gt;</code>, 디렉터리 항목의 개별 파일은 <code>&lt;id&gt;</code> + 구분자 + <code>&lt;파일명&gt;</code> (<code>LogService.DIR_SEPARATOR</code> = <code>~</code>). 화면 등록 항목의 id 는 <code>ui-</code> 로 시작하며 properties 에서는 사용할 수 없습니다. 설정 항목과 화면 등록 항목은 <code>allEntries()</code> 에서 요청마다 병합됩니다.</p>
+
+<!-- ============================================================ 7 -->
+<h2 id="frontend">7. 프론트엔드</h2>
+<p>프레임워크 없는 vanilla JS(<code>viewer.js</code>, IIFE, strict mode). 모든 스크립트·스타일은 외부 파일(CSP). 서버 값은 <code>&lt;body data-*&gt;</code> 속성으로 JSP 가 전달합니다.</p>
+<table>
+<tr><th>구성</th><th>설명</th></tr>
+<tr><td><code>Pane</code></td><td>로그 창 1개 = EventSource 1개. 이벤트 <code>init/lines/status/dropped</code> 처리, 검색 필터, Pause/Clear/Auto-scroll/Max/Close</td></tr>
+<tr><td>상수</td><td><code>MAX_DOM_LINES=5000</code>(창당 DOM 줄 상한), <code>MAX_PANES=8</code></td></tr>
+<tr><td><code>classify()</code></td><td>줄 텍스트로 error/warn/debug CSS 클래스 결정 (정규식)</td></tr>
+<tr><td>Pause</td><td>서버 연결을 끊고 Resume 시 최신 tail 부터 재연결 (서버 큐 점유 방지)</td></tr>
+<tr><td>오류 처리</td><td>EventSource <code>CLOSED</code> → <code>/api/check</code> 로 사유 조회 → 창에 표시</td></tr>
+<tr><td>관리 대화상자</td><td><code>admin</code> 일 때만 렌더. fetch 에 <code>X-Requested-With: LogViewer</code> 부착</td></tr>
+<tr><td>정리</td><td><code>beforeunload</code> 에서 모든 EventSource close</td></tr>
+</table>
+<div class="callout warn"><b>DOM 출력 규칙</b>로그 텍스트는 반드시 <code>textContent</code>/<code>createTextNode</code> 로 삽입합니다. 헬퍼 <code>el(tag, class, text)</code> 를 사용하세요. <code>innerHTML</code> 을 쓰면 <code>NoProcessExecutionTest</code> 가 실패합니다.</div>
+
+<!-- ============================================================ 8 -->
+<h2 id="extend">8. 확장 가이드</h2>
+
+<h3>8.1 SSO / 자체 인증 연동</h3>
+<pre><code>public class MySsoUserResolver implements UserResolver {
+    @Override public String resolveUser(HttpServletRequest r) { /* 미인증이면 null */ }
+    @Override public boolean isAdmin(HttpServletRequest r)    { /* 관리자 판정 */ }
+}
+
+// WebMvcConfig
+@Bean public UserResolver userResolver(LogViewerProperties props) {
+    return new MySsoUserResolver();
+}</code></pre>
+<p>나머지 코드는 사용자 이름 문자열(및 admin 여부)만 사용하므로 다른 수정은 필요 없습니다.</p>
+
+<h3>8.2 역할별 허용 디렉터리 (<code>LogAccessPolicy</code>)</h3>
+<p>현재 <code>CommonAllowedPathPolicy</code> 는 인증된 모든 사용자에게 허용 파일 전체를 열어 줍니다. 호출 시점은 <code>SecurePathResolver</code> 통과 이후이므로 <b>정책은 "더 좁히는" 방향</b>으로만 동작합니다(전역 허용 범위를 넓힐 수 없음).</p>
+<pre><code>public class RolePathPolicy implements LogAccessPolicy {
+    public boolean canAccess(String user, LogEntry entry, Path realPath) {
+        // 예: log.role.&lt;role&gt;.paths 를 읽어 user 의 role 과 realPath.startsWith(...) 비교
+    }
+}
+// WebMvcConfig#logAccessPolicy 빈을 교체</code></pre>
+<p>role 정보가 필요하면 <code>canAccess</code> 시그니처에 <code>HttpServletRequest</code> 를 직접 넘기지 말고, 요청 스레드에서 <code>UserResolver</code> 로 계산한 값을 <code>user</code> 문자열/별도 컨텍스트로 전달하는 방식을 검토하세요(스트림 계층은 서블릿 요청과 독립적이어야 함).</p>
+
+<h3>8.3 새 SSE 이벤트 타입 추가</h3>
+<ol>
+<li><code>LogClient.Kind</code> 에 값 추가 + <code>enqueueXxx()</code> 작성</li>
+<li><code>takeEvent()</code> 의 <code>switch</code> 에 이벤트 이름 매핑</li>
+<li><code>LogFileWatcher</code> 에서 필요한 시점에 broadcast</li>
+<li><code>viewer.js</code> 의 <code>Pane</code> 에 <code>es.addEventListener('이름', …)</code> 추가 (출력은 textContent)</li>
+<li><code>LogStreamingTest</code> + <code>ListSink</code> 로 순서/한계 테스트</li>
+</ol>
+
+<h3>8.4 파일 감시를 WatchService 로 교체</h3>
+<p><code>LogFileWatcher.poll()</code> 의 호출 주체만 바꾸면 됩니다. 이벤트 수신 시 해당 watcher 의 <code>poll()</code> 을 호출하고, 안전망으로 저주기 폴링은 유지하세요(NFS/컨테이너 볼륨에서 이벤트 누락). <code>poll()</code> 이 <code>synchronized</code> 이므로 다중 호출에도 안전합니다.</p>
+
+<h3>8.5 Jakarta EE 10 (Tomcat 10+) 마이그레이션</h3>
+<p>Spring 6 + <code>jakarta.servlet</code> 필요. 변경 범위: <code>pom.xml</code> 의존성, <code>javax.servlet.*</code> import 일괄 치환(<code>WebAppInitializer</code>, <code>AuthInterceptor</code>, <code>SecurityHeadersFilter</code>, <code>UserResolver</code> 등), Java 17 이상 컴파일 대상, JSTL 의존성(<code>jakarta.servlet.jsp.jstl</code>) 교체.</p>
+
+<!-- ============================================================ 9 -->
+<h2 id="build">9. 빌드 · 실행 · 배포</h2>
+<pre><code># 빌드 (테스트 포함) → target/log-viewer.war
+mvn clean package
+mvn clean package -DskipTests
+
+# 개발 실행 (Jetty, http://localhost:8080/log-viewer/)
+mvn jetty:run -Dlog.viewer.env=dev -Dlog.viewer.config=/path/to/lv.properties
+
+# PowerShell: -D 인자는 반드시 따옴표
+mvn jetty:run "-Dlog.viewer.env=dev" "-Dlog.viewer.config=C:\path\to\lv.properties"</code></pre>
+<table>
+<tr><th>환경</th><th>핵심 포인트</th></tr>
+<tr><td>Tomcat 8.5 / 9</td><td><code>setenv.sh</code> 에 <code>-Dlog.viewer.env=prod -Dlog.viewer.config=/etc/log-viewer/log-viewer.properties</code>. <code>web.xml</code> 의 <code>security-constraint</code>/<code>login-config</code> 주석 해제 + <code>tomcat-users.xml</code> 사용자</td></tr>
+<tr><td>JEUS 8+</td><td><code>web.xml</code> 의 <code>metadata-complete</code> 를 <code>true</code> 로 바꾸지 말 것(Servlet 3 초기화 비활성). 클래스로더 충돌 시 <code>jeus-web-dd.xml</code> 에서 <code>prefer-web-inf-classes=true</code></td></tr>
+<tr><td>Nginx/Apache 프록시</td><td><code>proxy_buffering off; proxy_read_timeout 1h;</code> (SSE 버퍼링 금지)</td></tr>
+<tr><td>방화벽/LB</td><td>idle timeout 이 15초 heartbeat 보다 길어야 함</td></tr>
+<tr><td>Linux 권한</td><td>WAS 사용자 권한으로 읽음(root 금지). 그룹 권한/ACL 로 읽기 허용 후 <code>log.allowed.paths</code> 등록. <code>/var/log</code> 는 의도적으로 비노출</td></tr>
+</table>
+
+<!-- ============================================================ 10 -->
+<h2 id="test">10. 테스트</h2>
+<p><code>mvn test</code> (JUnit 5 + Mockito 4 + Spring MockMvc). symlink 테스트는 Windows 에서 자동 skip.</p>
+<table>
+<tr><th>테스트</th><th>검증 대상</th></tr>
+<tr><td><code>SecurePathResolverTest</code></td><td>정상 / traversal / symlink 탈출 / 권한 / 숨김 경로 / deny list</td></tr>
+<tr><td><code>LogTailReaderTest</code></td><td>역방향 tail, 메모리 상한</td></tr>
+<tr><td><code>LogStreamingTest</code> (+<code>ListSink</code>)</td><td>append · truncate · rotation · 삭제 후 재생성 · 고속 로그 backpressure · 다중 클라이언트</td></tr>
+<tr><td><code>ConnectionLimiterTest</code></td><td>사용자/전체 제한, release 멱등</td></tr>
+<tr><td><code>LogServiceTest</code> · <code>LogRegistrationTest</code> · <code>RegistryStoreTest</code></td><td>엔트리 파싱, ID 해석, 등록/삭제 검증, JSON 영속/손상 복구</td></tr>
+<tr><td><code>LogControllerTest</code></td><td>401/403/404/429, 오류 메시지 비노출, CSRF 헤더</td></tr>
+<tr><td><code>LineSanitizerTest</code></td><td>CR·ANSI·제어문자 제거, 길이 절단, 서로게이트 쌍 보존, HTML 비이스케이프(textContent 전제)</td></tr>
+<tr><td><code>NoProcessExecutionTest</code></td><td>소스 스캔: exec/ProcessBuilder/파일 변경 API/<code>innerHTML</code> 금지</td></tr>
+</table>
+<p>스트림 테스트는 스케줄러를 쓰지 않고 <code>manager.pollAll()</code> 을 직접 호출해 결정적으로 동작합니다. 새 스트림 로직은 같은 방식으로 작성하세요.</p>
+
+<!-- ============================================================ 11 -->
+<h2 id="rules">11. 개발 규칙 · 주의사항</h2>
+<div class="cards">
+  <div class="card"><b>Java 8 API만</b><code>--release 8</code> 로 컴파일됩니다. <code>var</code>, <code>List.of</code>, <code>String.isBlank</code> 등 사용 불가.</div>
+  <div class="card"><b>Controller는 얇게</b>검증·제한·스트리밍 로직은 service/stream 으로. 컨트롤러는 파라미터 바인딩만.</div>
+  <div class="card"><b>생산자 논블로킹</b>watcher 경로에서 네트워크 I/O·긴 락·sleep 금지. 전송은 sender 풀에서만.</div>
+  <div class="card"><b>리소스 정리 멱등</b>close/release/unsubscribe 는 여러 번 호출돼도 안전해야 함.</div>
+  <div class="card"><b>예외 → ErrorCode</b>사용자 노출은 <code>LogViewerException(ErrorCode, 내부메시지)</code>. 내부 메시지는 서버 로그 전용.</div>
+  <div class="card"><b>경로는 항상 재검증</b>저장/캐시된 realPath 를 신뢰하지 말고 열기 직전 <code>resolver.resolve</code>.</div>
+</div>
+<div class="callout"><b>알려진 한계</b>
+① 파일 변경 감지는 폴링(최대 <code>poll.interval</code> 지연) ② <code>LogAccessPolicy</code> 는 공통 정책만 구현 ③ <code>LogFileStreamManager#subscribe</code> 는 전역 monitor 로 직렬화(연결 개설 빈도가 매우 높은 환경에서는 병목 가능) ④ 서버 재시작 시 브라우저가 자동 재연결하며 최근 N줄로 화면 갱신.</div>
+
+<!-- ============================================================ 12 -->
+<h2 id="troubleshoot">12. 트러블슈팅</h2>
+<table>
+<tr><th>증상</th><th>원인 / 조치</th></tr>
+<tr><td>로그가 한꺼번에 나오거나 지연됨</td><td>프록시 버퍼링. <code>proxy_buffering off</code>, <code>X-Accel-Buffering</code> 확인</td></tr>
+<tr><td>일정 시간 후 연결 끊김</td><td>LB/방화벽 idle timeout 또는 <code>log.sse.timeout.ms</code>. 브라우저는 자동 재연결</td></tr>
+<tr><td>목록에 파일이 안 보임</td><td>허용 Base 밖, 숨김 경로, 읽기 권한 없음, 패턴 불일치. 서버 로그의 WARN(검증 실패 사유) 확인</td></tr>
+<tr><td>"로그 파일에 접근할 수 없습니다"(403)</td><td>실제 사유는 서버 로그 <code>Log viewer request rejected [ACCESS_DENIED]</code></td></tr>
+<tr><td>429 동시 접속 초과</td><td><code>log.max.connections.per.user</code> / <code>max.total.connections</code> 또는 창을 닫지 않고 새로고침(누수 의심 시 <code>limiter.getTotal()</code> 로그 확인)</td></tr>
+<tr><td>한글이 '?' 로 깨짐</td><td><code>log.charset</code> 이 로그 인코딩과 일치하는지. SSE 는 <code>WebMvcConfig#extendMessageConverters</code> 로 UTF-8 강제</td></tr>
+<tr><td>SSE 가 동작하지 않음(JEUS 등)</td><td>필터/서블릿 <code>asyncSupported</code> 확인, <code>metadata-complete=true</code> 여부</td></tr>
+<tr><td>관리 버튼이 안 보임</td><td><code>log.admin.roles</code> role 부재 또는 <code>log.registry.enabled=false</code></td></tr>
+<tr><td>registry.json 손상</td><td>시작 시 <code>.corrupt</code> 로 보존하고 빈 상태로 시작</td></tr>
+<tr><td>Windows PowerShell 에서 <code>-D</code> 인식 실패</td><td>인자를 따옴표로 감쌈</td></tr>
+</table>
+
+<p style="margin-top:48px;color:var(--muted);font-size:13px">문서 위치: <code>docs/developer-manual.html</code> · 소스와 어긋날 경우 소스가 기준입니다. 보안/제한 관련 변경 시 이 문서의 4·6장과 README 를 함께 갱신하세요.</p>
+</main>
+</div>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('#toc a'));
+  var map={};links.forEach(function(a){map[a.getAttribute('href').slice(1)]=a;});
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ links.forEach(function(l){l.classList.remove('on');}); var a=map[e.target.id]; if(a){a.classList.add('on');} } });
+  },{rootMargin:'0px 0px -75% 0px'});
+  document.querySelectorAll('h2[id],h3[id]').forEach(function(h){io.observe(h);});
+})();
+</script>
+</body>
+</html>
